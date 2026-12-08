@@ -1,0 +1,145 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GO_VERSION: "1.26.x"
+  NODE_VERSION: "20"
+  WAILS3_VERSION: "v3.0.0"
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: app/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Install tools
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS3_VERSION }}
+          go install github.com/go-task/task/v3/cmd/task@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          choco install nsis -y --no-progress
+          echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
+
+      - name: Install frontend deps
+        working-directory: app/frontend
+        run: npm ci
+
+      - name: Package Windows
+        shell: bash
+        run: |
+          wails3 generate bindings -ts ./... || true
+          wails3 package
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp -f bin/m3u8dl.exe dist/m3u8dl-windows-amd64.exe 2>/dev/null || true
+          cp -f bin/*.exe dist/ 2>/dev/null || true
+          find bin -maxdepth 2 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.nsis' -o -name '*setup*' -o -name '*.zip' \) -print -exec cp -f {} dist/ \;
+          ls -la bin dist || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3u8dl-windows
+          path: app/dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: app/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Install tools
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS3_VERSION }}
+          go install github.com/go-task/task/v3/cmd/task@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install frontend deps
+        working-directory: app/frontend
+        run: npm ci
+
+      - name: Package macOS
+        run: |
+          wails3 generate bindings -ts ./... || true
+          wails3 package
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          if [ -d "bin/m3u8dl.app" ]; then
+            ditto -c -k --sequesterRsrc --keepParent "bin/m3u8dl.app" "dist/m3u8dl-macos-arm64.app.zip"
+          fi
+          find bin -maxdepth 2 -type f \( -name '*.dmg' -o -name '*.zip' -o -name 'm3u8dl' \) -print -exec cp -f {} dist/ \;
+          ls -la bin dist || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m3u8dl-macos
+          path: app/dist/*
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare release files
+        run: |
+          mkdir -p release
+          find artifacts -type f -print -exec cp -f {} release/ \;
+          ls -la release
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

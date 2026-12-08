@@ -1,0 +1,20 @@
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Local build outputs
+app/.task/
+app/bin/
+app/dist/
+app/ffmpeg/*/
+!app/ffmpeg/.gitkeep
+app/frontend/dist/
+app/frontend/node_modules/
+app/build/linux/appimage/build/
+app/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+app/build/ios/xcode/overlay.json
+app/build/ios/xcode/gen/
+app/build/android/overlay.json
+app/build/android/gen/
+*.syso

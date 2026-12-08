@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=m3u8dl
+Comment=M3U8 downloader
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/m3u8dl %u
+Terminal=false
+Type=Application
+Icon=m3u8dl
+Categories=Utility;
+StartupWMClass=m3u8dl

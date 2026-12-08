@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"ProductVersion": "0.1.0",
+			"CompanyName": "xin99",
+			"FileDescription": "M3U8 downloader",
+			"LegalCopyright": "© 2026, xin99",
+			"ProductName": "m3u8dl",
+			"Comments": "m3u8dl"
+		}
+	}
+}
